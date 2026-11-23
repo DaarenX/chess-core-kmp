@@ -67,7 +67,7 @@ data class Move(
      * Returns a string representation of the move in coordinate notation,
      * including promotion if applicable.
      */
-    override fun toString(): String = "$from$to${promotionPieceType?.name?.first()?.lowercaseChar() ?: ""}"
+    override fun toString(): String = toUci()
 
     /**
      * Returns the move in UCI (Universal Chess Interface) notation.
@@ -75,7 +75,12 @@ data class Move(
      * @return The move as a UCI string.
      */
     fun toUci(): String {
-        val promotion = promotionPieceType?.name?.first()?.lowercaseChar() ?: ""
+        val promotion =
+            when (promotionPieceType) {
+                PieceType.KNIGHT -> "n"
+                null -> ""
+                else -> promotionPieceType.name.first().lowercase()
+            }
         return "${from}${to}$promotion"
     }
 
@@ -109,13 +114,14 @@ data class Move(
          * @param uci The UCI string representing the move (e.g., "e2e4", "e7e8q").
          * @param board The current board state.
          * @param gameState The current game state.
-         * @return The matching legal [Move] with all flags populated, or `null` if illegal.
+         * @return The matching legal [Move] with all flags populated, or `null` if malformed or illegal.
          */
         fun fromUci(
             uci: String,
             board: Board,
             gameState: GameState,
         ): Move? {
+            if (!isWellFormedUci(uci)) return null
             val fromSquare = Square(uci.substring(0, 2))
             val toSquare = Square(uci.substring(2, 4))
             val promotionPieceType =
@@ -132,5 +138,13 @@ data class Move(
                 it.from == fromSquare && it.to == toSquare && it.promotionPieceType == promotionPieceType
             }
         }
+
+        private fun isWellFormedUci(uci: String): Boolean =
+            uci.length in 4..5 &&
+                uci[0] in 'a'..'h' &&
+                uci[1] in '1'..'8' &&
+                uci[2] in 'a'..'h' &&
+                uci[3] in '1'..'8' &&
+                (uci.length == 4 || uci[4] in "qrbn")
     }
 }

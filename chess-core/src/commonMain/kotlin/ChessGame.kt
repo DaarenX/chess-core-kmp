@@ -67,9 +67,52 @@ class ChessGame(
     private val positionHistory: MutableList<String> = mutableListOf(),
 ) {
     private val legalMoveGenerator = LegalMoveGenerator()
+    private var startBoard = if (moveHistory.isEmpty()) board else Board.initialBoard()
+    private var startGameState = if (moveHistory.isEmpty()) gameState else GameState.newGame()
+    private val repetitionKeys =
+        positionHistory.mapTo(mutableListOf()) { fen ->
+            val (historicBoard, historicState) = FenUtils.parseFen(fen)
+            repetitionKey(historicBoard, historicState)
+        }
 
     init {
+        recordPosition()
+    }
+
+    private fun recordPosition() {
         positionHistory.add(getFen())
+        repetitionKeys.add(repetitionKey(board, gameState))
+    }
+
+    /**
+     * Identifies a position for repetition detection. The en passant square only counts
+     * when a legal en passant capture exists, because otherwise the available moves are identical.
+     */
+    private fun repetitionKey(
+        positionBoard: Board,
+        positionState: GameState,
+    ): String {
+        val fields = FenUtils.getFenFromBoardAndState(positionBoard, positionState).split(" ")
+        val canCaptureEnPassant =
+            positionState.enPassantTargetSquare != null &&
+                legalMoveGenerator.getAllLegalMoves(positionBoard, positionState).any { it.isEnPassantCapture }
+        val enPassant = if (canCaptureEnPassant) fields[3] else "-"
+        return "${fields[0]} ${fields[1]} ${fields[2]} $enPassant"
+    }
+
+    private fun resetTo(
+        newBoard: Board,
+        newGameState: GameState,
+    ) {
+        board = newBoard
+        gameState = newGameState
+        startBoard = newBoard
+        startGameState = newGameState
+        moveHistory.clear()
+        currentMoveIndex = -1
+        positionHistory.clear()
+        repetitionKeys.clear()
+        recordPosition()
     }
 
     /**
@@ -109,24 +152,23 @@ class ChessGame(
      * Returns the current [xyz.daaren.chess.core.game.GameResult], determining if the game is ongoing, drawn, or won.
      */
     fun getGameResult(): GameResult {
+        // Checkmate and stalemate end the game immediately, so they take precedence over draw rules.
+        if (legalMoveGenerator.getAllLegalMoves(board, gameState).isEmpty()) {
+            return if (GameUtils.isKingInCheck(gameState.currentPlayer, board)) {
+                GameResult.Win(gameState.opponent())
+            } else {
+                GameResult.Draw.Stalemate
+            }
+        }
         if (gameState.halfMoveClock >= 100) {
             return GameResult.Draw.FiftyMoveRule
         }
         if (GameUtils.hasInsufficientMaterial(board)) {
             return GameResult.Draw.InsufficientMaterial
         }
-        val currentFen = getFen().split(" ").take(4).joinToString(" ")
-        val repetitionCount = positionHistory.count { it.split(" ").take(4).joinToString(" ") == currentFen }
-        if (repetitionCount >= 3) {
+        val currentKey = repetitionKeys.last()
+        if (repetitionKeys.count { it == currentKey } >= 3) {
             return GameResult.Draw.ThreefoldRepetition
-        }
-        val legalMoves = legalMoveGenerator.getAllLegalMoves(board, gameState)
-        if (legalMoves.isEmpty()) {
-            return if (GameUtils.isKingInCheck(gameState.currentPlayer, board)) {
-                GameResult.Win(gameState.opponent())
-            } else {
-                GameResult.Draw.Stalemate
-            }
         }
         return GameResult.Ongoing
     }
@@ -217,7 +259,7 @@ class ChessGame(
         gameState = newGameState
         moveHistory.add(move)
         currentMoveIndex++
-        positionHistory.add(getFen())
+        recordPosition()
     }
 
     /**
@@ -283,12 +325,7 @@ class ChessGame(
      */
     fun loadFen(fen: String) {
         val (newBoard, newGameState) = FenUtils.parseFen(fen)
-        board = newBoard
-        gameState = newGameState
-        moveHistory.clear()
-        currentMoveIndex = -1
-        positionHistory.clear()
-        positionHistory.add(getFen())
+        resetTo(newBoard, newGameState)
     }
 
     /**
@@ -296,10 +333,13 @@ class ChessGame(
      */
     fun getPgn(): String {
         val pgnMoves = mutableListOf<String>()
-        val tempGame = ChessGame()
+        var pgnBoard = startBoard
+        var pgnState = startGameState
         for (move in moveHistory) {
-            pgnMoves.add(SanUtils.moveToSan(move, tempGame.board, tempGame.gameState))
-            tempGame.makeMove(move)
+            pgnMoves.add(SanUtils.moveToSan(move, pgnBoard, pgnState))
+            val (nextBoard, nextState) = GameUtils.makeMove(pgnBoard, pgnState, move)
+            pgnBoard = nextBoard
+            pgnState = nextState
         }
         return pgnMoves.joinToString(" ")
     }
@@ -312,25 +352,23 @@ class ChessGame(
     fun loadPgn(pgn: String) {
         val pgnGame = PgnUtils.parsePgn(pgn)
         val (newBoard, newGameState) = PgnUtils.applyPgnMoves(pgnGame)
-        board = newBoard
-        gameState = newGameState
-        moveHistory.clear()
-        currentMoveIndex = -1
+        resetTo(newBoard, newGameState)
     }
 
     /**
      * Replays all moves up to the current move index, updating the board and position history.
      */
     private fun replayMoves() {
-        val (newBoard, newGameState) = FenUtils.parseFen(FenUtils.DEFAULT_FEN)
-        board = newBoard
-        gameState = newGameState
+        board = startBoard
+        gameState = startGameState
         positionHistory.clear()
+        repetitionKeys.clear()
+        recordPosition()
         for (i in 0..currentMoveIndex) {
             val (nextBoard, nextGameState) = GameUtils.makeMove(board, gameState, moveHistory[i])
             board = nextBoard
             gameState = nextGameState
-            positionHistory.add(getFen())
+            recordPosition()
         }
     }
 
