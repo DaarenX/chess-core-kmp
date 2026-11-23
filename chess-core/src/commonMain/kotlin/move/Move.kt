@@ -134,7 +134,7 @@ data class Move(
                         else -> null
                     }
                 }
-            return legalMoveGenerator.getAllLegalMoves(board, gameState).firstOrNull {
+            return legalMoveGenerator.getLegalMovesFrom(board, gameState, fromSquare).firstOrNull {
                 it.from == fromSquare && it.to == toSquare && it.promotionPieceType == promotionPieceType
             }
         }

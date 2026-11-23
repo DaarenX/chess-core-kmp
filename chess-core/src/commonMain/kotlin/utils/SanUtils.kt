@@ -1,10 +1,8 @@
 package xyz.daaren.chess.core.utils
 
-import xyz.daaren.chess.core.ChessGame
 import xyz.daaren.chess.core.board.Board
 import xyz.daaren.chess.core.board.File
 import xyz.daaren.chess.core.board.Square
-import xyz.daaren.chess.core.game.GameResult
 import xyz.daaren.chess.core.game.GameState
 import xyz.daaren.chess.core.game.GameUtils
 import xyz.daaren.chess.core.move.LegalMoveGenerator
@@ -160,15 +158,18 @@ object SanUtils {
             san.append(piece.toString().uppercase())
         }
 
-        val legalMoves = legalMoveGenerator.getAllLegalMoves(board, gameState)
         val ambiguousMoves =
-            legalMoves.filter {
-                it != move &&
-                    board[it.from]?.pieceType == pieceType &&
-                    it.to == move.to
+            if (pieceType == PieceType.PAWN) {
+                emptyList()
+            } else {
+                board
+                    .getAllPieces()
+                    .filter { (other, square) -> other == piece && square != move.from }
+                    .flatMap { (_, square) -> legalMoveGenerator.getLegalMovesFrom(board, gameState, square) }
+                    .filter { it.to == move.to }
             }
 
-        if (ambiguousMoves.isNotEmpty() && pieceType != PieceType.PAWN) {
+        if (ambiguousMoves.isNotEmpty()) {
             val fileAmbiguous = ambiguousMoves.any { it.from.file == move.from.file }
             val rankAmbiguous = ambiguousMoves.any { it.from.rank == move.from.rank }
 
@@ -196,8 +197,7 @@ object SanUtils {
 
         val (nextBoard, nextGameState) = GameUtils.makeMove(board, gameState, move)
         if (GameUtils.isKingInCheck(nextGameState.currentPlayer, nextBoard)) {
-            val tempGame = ChessGame(nextBoard, nextGameState)
-            val isCheckmate = tempGame.getGameResult() is GameResult.Win
+            val isCheckmate = !legalMoveGenerator.hasLegalMove(nextBoard, nextGameState)
             san.append(if (isCheckmate) "#" else "+")
         }
 

@@ -1,6 +1,10 @@
 # Changelog
 
 ## [Unreleased]
+### Changed
+- Much faster replay, UCI moves, game results and PGN export: `Board` is array-backed, UCI and SAN only generate the moves they need, and result checks stop at the first legal move.
+- `Board(squaresMap)` now copies the map instead of keeping a reference to it.
+
 ### Fixed
 - Checkmate and stalemate now take precedence over the fifty-move rule, so a mate on the 100th halfmove is a win and renders with `#` in SAN.
 - Threefold repetition ignores en passant squares with no legal capture, so repeated positions after a double pawn push are detected.

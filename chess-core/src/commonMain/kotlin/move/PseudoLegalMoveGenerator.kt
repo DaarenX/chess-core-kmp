@@ -1,6 +1,7 @@
 package xyz.daaren.chess.core.move
 
 import xyz.daaren.chess.core.board.Board
+import xyz.daaren.chess.core.board.Square
 import xyz.daaren.chess.core.game.GameState
 import xyz.daaren.chess.core.move.piece.BishopMoveGenerator
 import xyz.daaren.chess.core.move.piece.KingMoveGenerator
@@ -40,18 +41,28 @@ internal object PseudoLegalMoveGenerator {
         val playerColor = gameState.currentPlayer
         val allMoves = mutableListOf<Move>()
 
-        for ((piece, square) in board.getAllPieces().filter { it.first.color == playerColor }) {
-            val generator =
-                pieceMoveGenerators[piece.pieceType]
-                    ?: error("No move generator found for ${piece.pieceType}")
-            allMoves +=
-                generator.generatePseudoLegalMoves(
-                    piece = piece,
-                    fromSquare = square,
-                    board = board,
-                    gameState = gameState,
-                )
+        for ((piece, square) in board.getAllPieces()) {
+            if (piece.color == playerColor) allMoves += getPseudoLegalMovesFrom(square, board, gameState)
         }
         return allMoves
+    }
+
+    /**
+     * Returns the pseudo-legal moves of the piece on [square], or an empty list if the square is empty.
+     *
+     * @param square The square to generate moves from.
+     * @param board The current board state.
+     * @param gameState The current game state.
+     * @return List of pseudo-legal moves from [square].
+     */
+    fun getPseudoLegalMovesFrom(
+        square: Square,
+        board: Board,
+        gameState: GameState,
+    ): List<Move> {
+        val piece = board[square] ?: return emptyList()
+        return pieceMoveGenerators
+            .getValue(piece.pieceType)
+            .generatePseudoLegalMoves(piece, square, board, gameState)
     }
 }

@@ -72,7 +72,8 @@ class ChessGame(
     private val repetitionKeys =
         positionHistory.mapTo(mutableListOf()) { fen ->
             val (historicBoard, historicState) = FenUtils.parseFen(fen)
-            repetitionKey(historicBoard, historicState)
+            val canonicalFen = FenUtils.getFenFromBoardAndState(historicBoard, historicState)
+            repetitionKey(historicBoard, historicState, canonicalFen)
         }
 
     init {
@@ -80,8 +81,9 @@ class ChessGame(
     }
 
     private fun recordPosition() {
-        positionHistory.add(getFen())
-        repetitionKeys.add(repetitionKey(board, gameState))
+        val fen = getFen()
+        positionHistory.add(fen)
+        repetitionKeys.add(repetitionKey(board, gameState, fen))
     }
 
     /**
@@ -91,12 +93,10 @@ class ChessGame(
     private fun repetitionKey(
         positionBoard: Board,
         positionState: GameState,
+        fen: String,
     ): String {
-        val fields = FenUtils.getFenFromBoardAndState(positionBoard, positionState).split(" ")
-        val canCaptureEnPassant =
-            positionState.enPassantTargetSquare != null &&
-                legalMoveGenerator.getAllLegalMoves(positionBoard, positionState).any { it.isEnPassantCapture }
-        val enPassant = if (canCaptureEnPassant) fields[3] else "-"
+        val fields = fen.split(" ", limit = 5)
+        val enPassant = if (legalMoveGenerator.hasLegalEnPassant(positionBoard, positionState)) fields[3] else "-"
         return "${fields[0]} ${fields[1]} ${fields[2]} $enPassant"
     }
 
@@ -153,7 +153,7 @@ class ChessGame(
      */
     fun getGameResult(): GameResult {
         // Checkmate and stalemate end the game immediately, so they take precedence over draw rules.
-        if (legalMoveGenerator.getAllLegalMoves(board, gameState).isEmpty()) {
+        if (!legalMoveGenerator.hasLegalMove(board, gameState)) {
             return if (GameUtils.isKingInCheck(gameState.currentPlayer, board)) {
                 GameResult.Win(gameState.opponent())
             } else {
