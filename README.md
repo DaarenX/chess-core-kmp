@@ -35,7 +35,7 @@ repositories {
 }
 
 dependencies {
-    implementation("xyz.daaren:chess-core:1.0.0")
+    implementation("xyz.daaren:chess-core:1.1.0")
 }
 ```
 

@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-25
 ### Added
 - `ChessGame.fromHistory(startFen, movesUci)` rebuilds a game from its start position and UCI moves.
 - `ChessGame.getCheckedKingSquare()` returns the side to move's king square when it is in check.
