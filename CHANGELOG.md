@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+### Changed
+- Build: publish from a Linux runner, because macOS runners were unavailable, and allow starting it by hand for an existing tag.
 
 ## [1.1.0] - 2026-12-25
 ### Added
