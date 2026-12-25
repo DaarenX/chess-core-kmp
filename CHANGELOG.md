@@ -1,6 +1,11 @@
 # Changelog
 
 ## [Unreleased]
+### Added
+- `ChessGame.fromHistory(startFen, movesUci)` rebuilds a game from its start position and UCI moves.
+- `ChessGame.getCheckedKingSquare()` returns the side to move's king square when it is in check.
+- `ChessGame.getCapturedPieces()` returns captured pieces, handling promotions, en passant and custom start positions.
+
 ### Changed
 - Much faster replay, UCI moves, game results and PGN export: `Board` is array-backed, UCI and SAN only generate the moves they need, and result checks stop at the first legal move.
 - `Board(squaresMap)` now copies the map instead of keeping a reference to it.

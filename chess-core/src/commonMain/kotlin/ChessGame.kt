@@ -1,11 +1,14 @@
 package xyz.daaren.chess.core
 
 import xyz.daaren.chess.core.board.Board
+import xyz.daaren.chess.core.board.Square
+import xyz.daaren.chess.core.game.CapturedPieces
 import xyz.daaren.chess.core.game.GameResult
 import xyz.daaren.chess.core.game.GameState
 import xyz.daaren.chess.core.game.GameUtils
 import xyz.daaren.chess.core.move.LegalMoveGenerator
 import xyz.daaren.chess.core.move.Move
+import xyz.daaren.chess.core.piece.Piece
 import xyz.daaren.chess.core.piece.PieceColor
 import xyz.daaren.chess.core.utils.FenUtils
 import xyz.daaren.chess.core.utils.PgnUtils
@@ -184,6 +187,41 @@ class ChessGame(
      * ```
      */
     fun getLegalMoves(): List<Move> = legalMoveGenerator.getAllLegalMoves(board, gameState)
+
+    /**
+     * Returns the square of the side to move's king if it is in check, or null otherwise.
+     *
+     * @example
+     * ```kotlin
+     * val game = ChessGame.fromHistory("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", listOf("a1a8"))
+     * println(game.getCheckedKingSquare()) // e8
+     * ```
+     */
+    fun getCheckedKingSquare(): Square? {
+        val color = gameState.currentPlayer
+        return if (GameUtils.isKingInCheck(color, board)) board.getKingSquare(color) else null
+    }
+
+    /**
+     * Returns the pieces captured up to the current move. Pieces a standard army lacks at the start
+     * position come first, followed by captures in move order. A promoted pawn is not a capture, and
+     * a captured promoted piece is reported as the piece it became.
+     *
+     * @example
+     * ```kotlin
+     * val game = ChessGame.fromHistory(movesUci = listOf("e2e4", "d7d5", "e4d5"))
+     * println(game.getCapturedPieces()) // [p]
+     * ```
+     */
+    fun getCapturedPieces(): List<Piece> {
+        val captured = CapturedPieces.missingFromStandardSet(startBoard).toMutableList()
+        var replayBoard = startBoard
+        for (i in 0..currentMoveIndex) {
+            CapturedPieces.capturedBy(moveHistory[i], replayBoard)?.let(captured::add)
+            replayBoard = replayBoard.applyMove(moveHistory[i])
+        }
+        return captured
+    }
 
     /**
      * Makes the given [move] if it is legal, updating the board and game state.
@@ -394,5 +432,34 @@ class ChessGame(
         currentMoveIndex = index
         replayMoves()
         return true
+    }
+
+    companion object {
+        /**
+         * Rebuilds a game from its start position and UCI moves, keeping the position history
+         * that repetition detection needs.
+         *
+         * @param startFen The FEN of the start position.
+         * @param movesUci The moves played since the start position, in UCI notation.
+         * @return The game after all moves.
+         * @throws xyz.daaren.chess.core.exception.InvalidFenException if [startFen] is invalid.
+         * @throws IllegalArgumentException if a move is malformed or illegal.
+         *
+         * @example
+         * ```kotlin
+         * val game = ChessGame.fromHistory(movesUci = listOf("e2e4", "e7e5"))
+         * ```
+         */
+        fun fromHistory(
+            startFen: String = FenUtils.DEFAULT_FEN,
+            movesUci: List<String> = emptyList(),
+        ): ChessGame {
+            val (startBoard, startState) = FenUtils.parseFen(startFen)
+            val game = ChessGame(startBoard, startState)
+            movesUci.forEach { uci ->
+                require(game.makeUciMove(uci)) { "Game history contains illegal move $uci" }
+            }
+            return game
+        }
     }
 }
